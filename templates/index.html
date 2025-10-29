@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Kalkulator Integral — Langkah seperti Buku</title>
+  <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+  <script id="MathJax-script" async
+    src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+  <style>
+    body { font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, Arial; padding: 24px; background:#f8fafc;}
+    .card { background:white; padding:16px; border-radius:12px; box-shadow:0 6px 18px rgba(2,6,23,0.06); margin-bottom:16px; }
+    input, button { padding:8px 10px; border-radius:8px; border:1px solid #cbd5e1; }
+    label { display:block; margin-top:8px; }
+    button { background:#0ea5e9; color:white; cursor:pointer; border:none; }
+    .step { margin:10px 0; padding:10px; border-left:4px solid #60a5fa; background:#f1f8ff; border-radius:6px; }
+    .math { font-size:1.05rem; }
+    .error { color:crimson; font-weight:700; }
+  </style>
+</head>
+<body>
+  <h1>Kalkulator Integral — Langkah seperti Buku Pelajaran</h1>
+
+  <div class="card">
+    <form id="form">
+      <label>Masukkan ekspresi (contoh: <code>x**2 + 3*x + 2</code>, <code>sin(2*x)</code>, <code>1/(x**2+1)</code>)</label>
+      <input id="expr" name="expression" value="x**2" style="width:70%">
+      <label style="display:inline-block; margin-top:8px">Variabel:</label>
+      <input id="var" name="variable" value="x" style="width:80px; margin-left:8px">
+      <label>Batas bawah (opsional)</label>
+      <input id="lower" name="lower" placeholder="kosongkan untuk indefinite" style="width:140px">
+      <label>Batas atas (opsional)</label>
+      <input id="upper" name="upper" placeholder="kosongkan untuk indefinite" style="width:140px">
+      <div style="margin-top:12px;">
+        <button type="submit">Hitung — Tampilkan Langkah</button>
+      </div>
+    </form>
+  </div>
+
+  <div id="output" class="card">
+    <div id="soalArea"><strong>Soal:</strong> — belum ada input</div>
+    <hr>
+    <div id="stepsArea"><strong>Langkah-langkah:</strong><div id="stepsList"></div></div>
+    <hr>
+    <div id="resultArea"><strong>Hasil:</strong> <span id="resultVal">—</span></div>
+  </div>
+
+  <script>
+    const form = document.getElementById('form');
+    const stepsList = document.getElementById('stepsList');
+    const soalArea = document.getElementById('soalArea');
+    const resultVal = document.getElementById('resultVal');
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      stepsList.innerHTML = '';
+      resultVal.innerHTML = '—';
+
+      const expression = document.getElementById('expr').value;
+      const variable = document.getElementById('var').value || 'x';
+      const lower = document.getElementById('lower').value;
+      const upper = document.getElementById('upper').value;
+
+      const payload = { expression, variable, lower, upper };
+
+      try {
+        const res = await fetch('/integrate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const j = await res.json();
+        if (j.error) {
+          stepsList.innerHTML = `<div class="error">Error: ${j.error}</div>`;
+          return;
+        }
+
+        // Soal (latex)
+        soalArea.innerHTML = `<strong>Soal:</strong> <div class="math">$$${j.input_latex}$$</div>`;
+
+        // Steps: j.steps is list of strings containing LaTeX fragments
+        let html = '';
+        j.steps.forEach((s, idx) => {
+          // each step may contain LaTeX fragments like \( ... \) or plain text
+          html += `<div class="step"><strong>Langkah ${idx+1}:</strong> <div class="math">${s}</div></div>`;
+        });
+        stepsList.innerHTML = html;
+
+        // Result
+        if (j.result_latex) {
+          if (j.numeric_value !== undefined && j.numeric_value !== null) {
+            resultVal.innerHTML = `<div class="math">$$${j.result_latex}$$</div><div>Nilai numerik: <strong>${j.numeric_value}</strong></div>`;
+          } else {
+            resultVal.innerHTML = `<div class="math">$$${j.result_latex} + C$$</div>`;
+          }
+        } else {
+          resultVal.innerHTML = '<span class="error">Tidak ada hasil simbolik.</span>';
+        }
+
+        // Render MathJax
+        MathJax.typesetPromise();
+      } catch (err) {
+        stepsList.innerHTML = `<div class="error">Terjadi kesalahan: ${err}</div>`;
+      }
+    });
+  </script>
+</body>
+</html>
